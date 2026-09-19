@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Chat with Your Notes</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #f4f7fa;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    h1 {
+      margin-top: 20px;
+      color: #2c3e50;
+    }
+
+    #upload {
+      margin: 20px;
+    }
+
+    #chat-container {
+      width: 90%;
+      max-width: 700px;
+      background: white;
+      border-radius: 15px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      height: 500px;
+      overflow-y: auto;
+    }
+
+    .msg {
+      max-width: 80%;
+      padding: 10px 15px;
+      border-radius: 10px;
+      line-height: 1.4;
+      word-wrap: break-word;
+    }
+
+    .user-msg {
+      align-self: flex-end;
+      background: #d1ecf1;
+      color: #0c5460;
+    }
+
+    .bot-msg {
+      align-self: flex-start;
+      background: #e2f0cb;
+      color: #3c763d;
+    }
+
+    #input-area {
+      display: flex;
+      width: 90%;
+      max-width: 700px;
+      margin-top: 10px;
+      gap: 10px;
+    }
+
+    #question {
+      flex-grow: 1;
+      padding: 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+    }
+
+    button {
+      padding: 10px 20px;
+      border: none;
+      border-radius: 8px;
+      background-color: #3498db;
+      color: white;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      background-color: #95a5a6;
+    }
+
+    .highlight {
+      background-color: yellow;
+    }
+  </style>
+</head>
+<body>
+
+<h1>💬 Chat with Your Notes</h1>
+<input type="file" id="upload" accept=".txt" />
+<div id="chat-container"></div>
+
+<div id="input-area">
+  <input type="text" id="question" placeholder="Ask a question..." disabled />
+  <button id="ask" disabled>Ask</button>
+</div>
+
+<script>
+  let paragraphs = [];
+
+  const chatContainer = document.getElementById('chat-container');
+  const questionInput = document.getElementById('question');
+  const askBtn = document.getElementById('ask');
+
+  // File upload
+  document.getElementById('upload').addEventListener('change', e => {
+    const file = e.target.files[0];
+    if (!file || file.type !== "text/plain") {
+      alert("Please upload a .txt file.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const text = reader.result;
+      paragraphs = text.split(/\n\s*\n/).map(p => p.trim()).filter(p => p.length > 20);
+      addMessage("bot", "📄 File loaded. Ask me something about it!");
+      questionInput.disabled = false;
+      askBtn.disabled = false;
+    };
+    reader.readAsText(file);
+  });
+
+  askBtn.addEventListener('click', () => {
+    const question = questionInput.value.trim();
+    if (!question) return;
+
+    addMessage("user", question);
+    questionInput.value = "";
+    const answer = findBestMatch(question);
+    simulateTyping(answer, "bot");
+  });
+
+  function addMessage(sender, text) {
+    const msg = document.createElement("div");
+    msg.classList.add("msg", sender === "user" ? "user-msg" : "bot-msg");
+    msg.innerHTML = text;
+    chatContainer.appendChild(msg);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+  }
+
+  function simulateTyping(text, sender) {
+    const msg = document.createElement("div");
+    msg.classList.add("msg", sender === "bot" ? "bot-msg" : "user-msg");
+    chatContainer.appendChild(msg);
+    let index = 0;
+    const interval = setInterval(() => {
+      msg.innerHTML = text.slice(0, index++) + "|";
+      if (index > text.length) {
+        clearInterval(interval);
+        msg.innerHTML = text;
+        chatContainer.scrollTop = chatContainer.scrollHeight;
+      }
+    }, 20);
+  }
+
+  function findBestMatch(question) {
+    const qWords = question.toLowerCase().split(/\W+/).filter(w => w.length > 2);
+    let bestScore = 0;
+    let bestParagraph = "🤔 Sorry, I couldn't find anything relevant.";
+
+    paragraphs.forEach(p => {
+      const pWords = p.toLowerCase().split(/\W+/);
+      const commonWords = qWords.filter(word => pWords.includes(word));
+      const score = commonWords.length;
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestParagraph = highlightKeywords(p, commonWords);
+      }
+    });
+
+    return bestParagraph;
+  }
+
+  function highlightKeywords(text, keywords) {
+    const unique = [...new Set(keywords)];
+    let result = text;
+    unique.forEach(word => {
+      const regex = new RegExp(`\\b(${word})\\b`, 'gi');
+      result = result.replace(regex, '<span class="highlight">$1</span>');
+    });
+    return result;
+  }
+</script>
+
+</body>
+</html>
